@@ -1,0 +1,6 @@
+{
+  "name": "糖果屋瑪利歐餐點份數系統",
+  "description": "自然水彩觀察風格餐點份數管理與 LINE 報告生成 PWA，支援離線使用、手札草稿與截圖匯出。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
