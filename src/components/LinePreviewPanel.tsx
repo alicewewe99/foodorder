@@ -1,4 +1,4 @@
-import React, {useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import html2canvas from 'html2canvas';
 import {Camera, Copy, Download, Share2} from 'lucide-react';
 import type {LineStyle, MealFormData, ThemeConfig} from '../types/meal';
@@ -15,6 +15,91 @@ interface LinePreviewPanelProps {
   onPlaySound: () => void;
 }
 
+/**
+ * Resolves modern CSS color functions (oklch, oklab, color-mix) into standard rgba()
+ * strings using a 1x1 2D canvas so html2canvas never throws unsupported color errors.
+ */
+function createCssColorSanitizer() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const ctx = canvas.getContext('2d', {willReadFrequently: true});
+  const cache = new Map<string, string>();
+
+  const toRgba = (expr: string): string => {
+    const cached = cache.get(expr);
+    if (cached) return cached;
+    if (!ctx) return 'transparent';
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = 'rgba(0,0,0,0)';
+    ctx.fillStyle = expr;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    const alpha = +(a / 255).toFixed(3);
+    const result =
+      alpha === 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    cache.set(expr, result);
+    return result;
+  };
+
+  const replaceUnsupportedColors = (cssText: string): string => {
+    let processed = cssText;
+    if (processed.includes('in oklab')) {
+      processed = processed.replace(/\s+in\s+oklab\b/g, '');
+    }
+    if (processed.includes('in oklch')) {
+      processed = processed.replace(/\s+in\s+oklch\b/g, '');
+    }
+    if (
+      !processed.includes('oklab(') &&
+      !processed.includes('oklch(') &&
+      !processed.includes('color-mix(')
+    ) {
+      return processed;
+    }
+
+    let out = '';
+    let i = 0;
+    const targets = ['color-mix(', 'oklab(', 'oklch('];
+
+    while (i < processed.length) {
+      let nextIdx = -1;
+      for (const t of targets) {
+        const idx = processed.indexOf(t, i);
+        if (idx !== -1 && (nextIdx === -1 || idx < nextIdx)) {
+          nextIdx = idx;
+        }
+      }
+      if (nextIdx === -1) {
+        out += processed.slice(i);
+        break;
+      }
+
+      out += processed.slice(i, nextIdx);
+      const start = nextIdx;
+      let depth = 0;
+      let j = start;
+      for (; j < processed.length; j++) {
+        const ch = processed[j];
+        if (ch === '(') depth++;
+        else if (ch === ')') {
+          depth--;
+          if (depth === 0) {
+            j++;
+            break;
+          }
+        }
+      }
+      const expr = processed.slice(start, j);
+      out += toRgba(expr);
+      i = j;
+    }
+    return out;
+  };
+
+  return {toRgba, replaceUnsupportedColors};
+}
+
 export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
   formData,
   reportText,
@@ -28,8 +113,18 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
 }) => {
   const captureRef = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
+  const [generatedBlobUrl, setGeneratedBlobUrl] = useState<string | null>(null);
+  const [generatedBlob, setGeneratedBlob] = useState<Blob | null>(null);
   const [captureError, setCaptureError] = useState<string | null>(null);
+
+  // Clean up object URL when regenerated or unmounted
+  useEffect(() => {
+    return () => {
+      if (generatedBlobUrl) {
+        URL.revokeObjectURL(generatedBlobUrl);
+      }
+    };
+  }, [generatedBlobUrl]);
 
   const canWebShare =
     typeof navigator !== 'undefined' && typeof navigator.share === 'function';
@@ -88,26 +183,83 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
   const natureBgColor =
     lineStyle === 'nature' ? theme.natureLineBg : undefined;
 
+  const fileName = `糖果叢林餐點回報_${formData.date || '今日'}.png`;
+
   const handleGenerateScreenshot = async () => {
     if (!captureRef.current) return;
     onPlaySound();
     setIsGenerating(true);
     setCaptureError(null);
-    setGeneratedUrl(null);
+
+    if (generatedBlobUrl) {
+      URL.revokeObjectURL(generatedBlobUrl);
+      setGeneratedBlobUrl(null);
+      setGeneratedBlob(null);
+    }
 
     let bgForCapture = theme.natureLineBg;
     if (lineStyle === 'mario') bgForCapture = '#3b8d40';
     else if (lineStyle === 'candy') bgForCapture = '#f9a8d4';
 
     try {
+      const {replaceUnsupportedColors} = createCssColorSanitizer();
+
       const canvas = await html2canvas(captureRef.current, {
-        scale: 2.5,
+        scale: 2,
         backgroundColor: bgForCapture,
         useCORS: true,
+        logging: false,
+        onclone: (clonedDoc, clonedElement) => {
+          // 1. Sanitize both <style> tags (dev) and linked CSS stylesheets (production build)
+          Array.from(clonedDoc.styleSheets).forEach((sheet) => {
+            try {
+              const rules = sheet.cssRules;
+              if (!rules) return;
+              const rawCss = Array.from(rules)
+                .map((r) => r.cssText)
+                .join('\n');
+              if (
+                rawCss.includes('oklab') ||
+                rawCss.includes('oklch') ||
+                rawCss.includes('color-mix')
+              ) {
+                const sanitizedCss = replaceUnsupportedColors(rawCss);
+                const owner = sheet.ownerNode;
+                if (owner && owner.parentNode) {
+                  const replacementStyle = clonedDoc.createElement('style');
+                  replacementStyle.textContent = sanitizedCss;
+                  owner.parentNode.replaceChild(replacementStyle, owner);
+                }
+              }
+            } catch {
+              // Ignore cross-origin stylesheets (e.g. Google Fonts)
+            }
+          });
+
+          // 2. Disable CSS transitions on cloned subtree so capture reflects settled visual state
+          clonedElement.style.transition = 'none';
+          clonedElement.querySelectorAll<HTMLElement>('*').forEach((el) => {
+            el.style.transition = 'none';
+          });
+        },
       });
-      const dataUrl = canvas.toDataURL('image/png');
-      setGeneratedUrl(dataUrl);
-    } catch {
+
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (result) => {
+            if (result) resolve(result);
+            else reject(new Error('Canvas toBlob returned null'));
+          },
+          'image/png',
+          1.0,
+        );
+      });
+
+      const objectUrl = URL.createObjectURL(blob);
+      setGeneratedBlob(blob);
+      setGeneratedBlobUrl(objectUrl);
+    } catch (err) {
+      console.error('Screenshot generation error:', err);
       setCaptureError('圖片生成失敗，請確認上傳照片格式是否正確。');
       onNotify('⚠️', '截圖失敗', '圖片生成失敗，請確認照片格式是否正確。');
     } finally {
@@ -116,15 +268,9 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
   };
 
   const handleWebShareImage = async () => {
-    if (!generatedUrl || !navigator.share) return;
+    if (!generatedBlob || !navigator.share) return;
     try {
-      const res = await fetch(generatedUrl);
-      const blob = await res.blob();
-      const file = new File(
-        [blob],
-        `糖果叢林餐點回報_${formData.date || '今日'}.png`,
-        {type: 'image/png'},
-      );
+      const file = new File([generatedBlob], fileName, {type: 'image/png'});
       if (navigator.canShare && navigator.canShare({files: [file]})) {
         await navigator.share({
           title: '餐點份數回報',
@@ -147,8 +293,6 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
     /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
       navigator.userAgent,
     );
-
-  const fileName = `糖果叢林餐點回報_${formData.date || '今日'}.png`;
 
   return (
     <section
@@ -210,7 +354,7 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
           </button>
         </div>
 
-        {/* Capture Container */}
+        {/* Capture Container (strictly hex/rgba inside to ensure 100% html2canvas reliability) */}
         <div
           ref={captureRef}
           className={`line-chat-container ${containerStyleClass}`}
@@ -219,7 +363,7 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
           {/* LINE Header */}
           <div className="line-header">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="text-2xl bg-[#fff5f8]/15 p-1.5 rounded-full shrink-0">
+              <span className="text-2xl capture-avatar-pill p-1.5 rounded-full shrink-0">
                 {lineAvatar}
               </span>
               <div className="min-w-0">
@@ -227,25 +371,28 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
                   {roomTitle}
                 </div>
                 <div
-                  className={`text-xs truncate ${
-                    lineStyle === 'mario'
-                      ? 'text-[#fde047] font-bold'
-                      : lineStyle === 'candy'
-                        ? 'text-[#fce7f3] font-bold'
-                        : 'text-[#f8c6d4] font-normal'
-                  }`}
+                  className="text-xs truncate"
+                  style={{
+                    color:
+                      lineStyle === 'mario'
+                        ? '#fde047'
+                        : lineStyle === 'candy'
+                          ? '#fce7f3'
+                          : '#f8c6d4',
+                    fontWeight: lineStyle === 'nature' ? 400 : 700,
+                  }}
                 >
                   {subStatus}
                 </div>
               </div>
             </div>
             <span
-              className={`text-xs px-2.5 py-1 rounded-full shrink-0 border whitespace-nowrap ${
+              className={`text-xs px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap ${
                 lineStyle === 'mario'
-                  ? 'bg-[#b91c1c] text-[#fef08a] border-[#facc15]'
+                  ? 'capture-badge-mario'
                   : lineStyle === 'candy'
-                    ? 'bg-[#db2777] text-white border-white/40'
-                    : 'bg-[#7d4e5d] text-[#fcebf0] border-white/15'
+                    ? 'capture-badge-candy'
+                    : 'capture-badge-nature'
               }`}
             >
               {badgeText}
@@ -255,18 +402,28 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
           {/* LINE Body */}
           <div className="p-4 flex gap-3 items-start relative">
             <div
-              className={`w-11 h-11 rounded-full flex items-center justify-center text-2xl shadow-md border-2 shrink-0 select-none ${
-                lineStyle === 'mario'
-                  ? 'bg-[#fef08a] border-[#dc2626]'
-                  : lineStyle === 'candy'
-                    ? 'bg-[#fff0f6] border-[#f472b6]'
-                    : 'bg-[#fff7f9] border-[#ebc3ce]'
-              }`}
+              className="w-11 h-11 rounded-full flex items-center justify-center text-2xl capture-sender-avatar shrink-0 select-none"
+              style={{
+                backgroundColor:
+                  lineStyle === 'mario'
+                    ? '#fef08a'
+                    : lineStyle === 'candy'
+                      ? '#fff0f6'
+                      : '#fff7f9',
+                borderWidth: '2px',
+                borderStyle: 'solid',
+                borderColor:
+                  lineStyle === 'mario'
+                    ? '#dc2626'
+                    : lineStyle === 'candy'
+                      ? '#f472b6'
+                      : '#ebc3ce',
+              }}
             >
               {senderAvatar}
             </div>
             <div className="max-w-[calc(100%-56px)] w-full">
-              <div className="text-xs text-[#fff9fb] mb-1 font-bold drop-shadow-xs flex items-center gap-1.5">
+              <div className="text-xs text-[#fff9fb] mb-1 font-bold capture-text-shadow flex items-center gap-1.5">
                 <span>{senderName}</span>
                 <span className="opacity-90">{senderBadge}</span>
               </div>
@@ -295,7 +452,7 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
                   </div>
                 )}
               </div>
-              <div className="text-[11px] text-[#fff7f9] mt-1 text-right font-medium drop-shadow-xs tabular-nums">
+              <div className="text-[11px] text-[#fff7f9] mt-1 text-right font-medium capture-text-shadow tabular-nums">
                 {msgTimestamp} ✓✓
               </div>
             </div>
@@ -325,7 +482,7 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
       </div>
 
       {/* Generated Image Preview & Download / Share */}
-      {(isGenerating || generatedUrl || captureError) && (
+      {(isGenerating || generatedBlobUrl || captureError) && (
         <div className="mt-5 p-4 bg-[#fcf0f4] rounded-2xl border-2 border-[#e6bcc8] text-center text-[#5c323f] font-black">
           {isGenerating && (
             <div className="text-sm sm:text-base">
@@ -337,7 +494,7 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
               {captureError}
             </div>
           )}
-          {generatedUrl && (
+          {generatedBlobUrl && (
             <>
               <div className="text-sm sm:text-base mb-3">
                 {isMobile
@@ -346,16 +503,17 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
               </div>
               <div className="flex flex-col items-center gap-3">
                 <img
-                  src={generatedUrl}
+                  src={generatedBlobUrl}
                   alt="生成的 LINE 餐點報告截圖"
                   className="w-full max-w-md rounded-2xl shadow-xl border-4 border-white"
                   referrerPolicy="no-referrer"
                 />
                 <div className="flex flex-wrap justify-center gap-2.5">
                   <a
-                    href={generatedUrl}
+                    href={generatedBlobUrl}
                     download={fileName}
-                    className="inline-flex items-center gap-1.5 bg-[#b8627a] hover:bg-[#9e4f65] text-white font-black px-5 py-2.5 rounded-full shadow-md transition-all text-sm min-h-[44px]"
+                    rel="noopener"
+                    className="inline-flex items-center gap-1.5 bg-[#b8627a] hover:bg-[#9e4f65] text-white font-black px-5 py-2.5 rounded-full shadow-md transition-all text-sm cursor-pointer min-h-[44px]"
                   >
                     <Download className="w-4 h-4" />
                     一鍵下載 PNG
