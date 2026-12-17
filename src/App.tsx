@@ -10,13 +10,18 @@ import {
   THEME_CONFIGS,
   type AnimalTheme,
   type LineStyle,
+  type MealCategoryKey,
+  type MealDietKey,
   type MealFormData,
   type SavedReportRecord,
 } from './types/meal';
 import {
+  createEmptyMealDetails,
   formatMealReportText,
   getTodayDateString,
+  normalizeMealDetails,
   playForestChime,
+  sumBreakdown,
 } from './utils/sound';
 
 const DRAFT_STORAGE_KEY = 'jungle_meal_draft';
@@ -35,6 +40,7 @@ function createInitialFormData(): MealFormData {
     meal116: 0,
     mealDem: 0,
     mealTrial: 0,
+    mealDetails: createEmptyMealDetails(),
     img1: null,
     img2: null,
   };
@@ -124,6 +130,28 @@ export default function App() {
     setFormData((prev) => ({...prev, [key]: value}));
   };
 
+  const handleUpdateMealDetail = (
+    category: MealCategoryKey,
+    diet: MealDietKey,
+    value: number,
+  ) => {
+    setFormData((prev) => {
+      const nextCategory = {
+        ...prev.mealDetails[category],
+        [diet]: Math.max(0, value),
+      };
+      const nextDetails = {
+        ...prev.mealDetails,
+        [category]: nextCategory,
+      };
+      return {
+        ...prev,
+        mealDetails: nextDetails,
+        [category]: sumBreakdown(nextCategory),
+      };
+    });
+  };
+
   const handleImageUpload = (slot: 'img1' | 'img2', file: File | null) => {
     if (!file) return;
     const reader = new FileReader();
@@ -146,6 +174,7 @@ export default function App() {
       s2: formData.meal116,
       s3: formData.mealDem,
       s4: formData.mealTrial,
+      details: formData.mealDetails,
     };
     localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payload));
 
@@ -164,6 +193,7 @@ export default function App() {
         meal116: formData.meal116,
         mealDem: formData.mealDem,
         mealTrial: formData.mealTrial,
+        mealDetails: formData.mealDetails,
       },
     };
     const nextHistory = [newRecord, ...historyRecords].slice(0, 30);
@@ -192,6 +222,13 @@ export default function App() {
     }
     try {
       const d = JSON.parse(raw) as Record<string, unknown>;
+      const legacyTotals = {
+        mealStd: Math.max(0, Number(d.s1) || 0),
+        meal116: Math.max(0, Number(d.s2) || 0),
+        mealDem: Math.max(0, Number(d.s3) || 0),
+        mealTrial: Math.max(0, Number(d.s4) || 0),
+      };
+      const restoredDetails = normalizeMealDetails(d.details, legacyTotals);
       setFormData((prev) => ({
         ...prev,
         date: typeof d.date === 'string' ? d.date : prev.date,
@@ -200,10 +237,11 @@ export default function App() {
         halfList: typeof d.h === 'string' ? d.h : '',
         vegList: typeof d.v === 'string' ? d.v : '',
         remarks: typeof d.n === 'string' ? d.n : '',
-        mealStd: Math.max(0, Number(d.s1) || 0),
-        meal116: Math.max(0, Number(d.s2) || 0),
-        mealDem: Math.max(0, Number(d.s3) || 0),
-        mealTrial: Math.max(0, Number(d.s4) || 0),
+        mealDetails: restoredDetails,
+        mealStd: sumBreakdown(restoredDetails.mealStd),
+        meal116: sumBreakdown(restoredDetails.meal116),
+        mealDem: sumBreakdown(restoredDetails.mealDem),
+        mealTrial: sumBreakdown(restoredDetails.mealTrial),
       }));
       playForestChime(soundEnabled);
       showNotice('📂', '手札載入成功', '已成功還原上次儲存的餐點紀錄內容！');
@@ -258,10 +296,21 @@ export default function App() {
   };
 
   const handleLoadHistoryRecord = (record: SavedReportRecord) => {
+    const restoredDetails = normalizeMealDetails(record.data.mealDetails, {
+      mealStd: record.data.mealStd,
+      meal116: record.data.meal116,
+      mealDem: record.data.mealDem,
+      mealTrial: record.data.mealTrial,
+    });
     setAnimalTheme(record.theme);
     setFormData((prev) => ({
       ...prev,
       ...record.data,
+      mealDetails: restoredDetails,
+      mealStd: sumBreakdown(restoredDetails.mealStd),
+      meal116: sumBreakdown(restoredDetails.meal116),
+      mealDem: sumBreakdown(restoredDetails.mealDem),
+      mealTrial: sumBreakdown(restoredDetails.mealTrial),
     }));
     setHistoryOpen(false);
     playForestChime(soundEnabled);
@@ -480,6 +529,7 @@ export default function App() {
               theme={theme}
               totalMeals={totalMeals}
               onUpdateField={handleUpdateField}
+              onUpdateMealDetail={handleUpdateMealDetail}
               onImageUpload={handleImageUpload}
               onSaveDraft={handleSaveDraft}
               onLoadDraft={handleLoadDraft}

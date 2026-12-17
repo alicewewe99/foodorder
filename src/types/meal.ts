@@ -1,5 +1,35 @@
 export type AnimalTheme = 'candyMario' | 'croc' | 'bear';
 export type LineStyle = 'nature' | 'mario' | 'candy';
+export type MealCategoryKey = 'mealStd' | 'meal116' | 'mealDem' | 'mealTrial';
+export type MealDietKey = 'regular' | 'minced' | 'semiLiquid' | 'veg';
+
+export interface MealBreakdown {
+  regular: number;
+  minced: number;
+  semiLiquid: number;
+  veg: number;
+}
+
+export type MealDetailsMap = Record<MealCategoryKey, MealBreakdown>;
+
+export const MEAL_DIET_ITEMS: Array<{key: MealDietKey; label: string}> = [
+  {key: 'regular', label: '普伙'},
+  {key: 'minced', label: '細碎'},
+  {key: 'semiLiquid', label: '半流'},
+  {key: 'veg', label: '素食'},
+];
+
+export const MEAL_CATEGORIES: Array<{
+  key: MealCategoryKey;
+  label: string;
+  shortLabel: string;
+  emoji: string;
+}> = [
+  {key: 'mealStd', label: '病房', shortLabel: '病房', emoji: '🍱'},
+  {key: 'meal116', label: '社區據點', shortLabel: '社區', emoji: '👵🏻'},
+  {key: 'mealDem', label: '刷卡', shortLabel: '刷卡', emoji: '🍙'},
+  {key: 'mealTrial', label: '試行', shortLabel: '試行', emoji: '🌟'},
+];
 
 export interface MealFormData {
   date: string;
@@ -12,6 +42,7 @@ export interface MealFormData {
   meal116: number;
   mealDem: number;
   mealTrial: number;
+  mealDetails: MealDetailsMap;
   img1: string | null;
   img2: string | null;
 }

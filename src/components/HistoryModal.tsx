@@ -1,6 +1,11 @@
 import React from 'react';
 import {Trash2, Upload, X} from 'lucide-react';
-import {THEME_CONFIGS, type SavedReportRecord} from '../types/meal';
+import {
+  MEAL_CATEGORIES,
+  MEAL_DIET_ITEMS,
+  THEME_CONFIGS,
+  type SavedReportRecord,
+} from '../types/meal';
 
 interface HistoryModalProps {
   open: boolean;
@@ -53,6 +58,17 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                 (rec.data.mealDem || 0) +
                 (rec.data.mealTrial || 0);
               const tCfg = THEME_CONFIGS[rec.theme] || THEME_CONFIGS.candyMario;
+              const details = rec.data.mealDetails;
+              const dietSummary = details
+                ? MEAL_DIET_ITEMS.map((item) => {
+                    const count = MEAL_CATEGORIES.reduce(
+                      (sum, cat) => sum + (details[cat.key]?.[item.key] || 0),
+                      0,
+                    );
+                    return `${item.label}${count}`;
+                  }).join(' / ')
+                : null;
+
               return (
                 <div
                   key={rec.id}
@@ -65,10 +81,15 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                       <span className="text-[#8a5c6b]">·</span>
                       <span className="text-[#b8627a]">共 {total} 份</span>
                     </div>
-                    <div className="text-xs font-bold text-[#754856] mt-1 truncate">
+                    <div className="text-xs font-bold text-[#754856] mt-1 truncate tabular-nums">
                       病房:{rec.data.mealStd} / 社區:{rec.data.meal116} / 刷卡:
                       {rec.data.mealDem} / 試行:{rec.data.mealTrial}
                     </div>
+                    {dietSummary && (
+                      <div className="text-[11px] font-bold text-[#8a5c6b] mt-0.5 truncate tabular-nums">
+                        細項：{dietSummary}
+                      </div>
+                    )}
                     {rec.data.listName && (
                       <div className="text-xs text-[#8a5c6b] mt-0.5 truncate">
                         名單：{rec.data.listName}

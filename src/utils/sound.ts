@@ -1,3 +1,11 @@
+import {
+  MEAL_CATEGORIES,
+  MEAL_DIET_ITEMS,
+  type MealBreakdown,
+  type MealCategoryKey,
+  type MealDetailsMap,
+} from '../types/meal';
+
 export function playForestChime(enabled = true) {
   if (!enabled) return;
   if (typeof navigator !== 'undefined' && navigator.vibrate) {
@@ -35,6 +43,63 @@ export function getTodayDateString(): string {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+export function createEmptyBreakdown(regularCount = 0): MealBreakdown {
+  return {
+    regular: Math.max(0, regularCount),
+    minced: 0,
+    semiLiquid: 0,
+    veg: 0,
+  };
+}
+
+export function createEmptyMealDetails(): MealDetailsMap {
+  return {
+    mealStd: createEmptyBreakdown(),
+    meal116: createEmptyBreakdown(),
+    mealDem: createEmptyBreakdown(),
+    mealTrial: createEmptyBreakdown(),
+  };
+}
+
+export function sumBreakdown(b?: Partial<MealBreakdown>): number {
+  if (!b) return 0;
+  return (
+    Math.max(0, b.regular || 0) +
+    Math.max(0, b.minced || 0) +
+    Math.max(0, b.semiLiquid || 0) +
+    Math.max(0, b.veg || 0)
+  );
+}
+
+export function normalizeMealDetails(
+  rawDetails: unknown,
+  legacyTotals?: Partial<Record<MealCategoryKey, number>>,
+): MealDetailsMap {
+  const result = createEmptyMealDetails();
+  const obj =
+    rawDetails && typeof rawDetails === 'object'
+      ? (rawDetails as Record<string, unknown>)
+      : null;
+
+  for (const {key} of MEAL_CATEGORIES) {
+    const entry =
+      obj && obj[key] && typeof obj[key] === 'object'
+        ? (obj[key] as Record<string, unknown>)
+        : null;
+    if (entry) {
+      result[key] = {
+        regular: Math.max(0, Number(entry.regular) || 0),
+        minced: Math.max(0, Number(entry.minced) || 0),
+        semiLiquid: Math.max(0, Number(entry.semiLiquid) || 0),
+        veg: Math.max(0, Number(entry.veg) || 0),
+      };
+    } else if (legacyTotals && legacyTotals[key]) {
+      result[key] = createEmptyBreakdown(Number(legacyTotals[key]) || 0);
+    }
+  }
+  return result;
+}
+
 export function formatMealReportText(data: {
   date: string;
   listName: string;
@@ -46,6 +111,7 @@ export function formatMealReportText(data: {
   meal116: number;
   mealDem: number;
   mealTrial: number;
+  mealDetails?: MealDetailsMap;
 }): string {
   const week = ['日', '一', '二', '三', '四', '五', '六'];
   const lines: string[] = [];
@@ -63,14 +129,48 @@ export function formatMealReportText(data: {
   if (data.vegList.trim()) lines.push(`🥗吃素: ${data.vegList.trim()}`);
   if (data.remarks.trim()) lines.push(`📝備註: ${data.remarks.trim()}`);
 
-  const s1 = Math.max(0, data.mealStd || 0);
-  const s2 = Math.max(0, data.meal116 || 0);
-  const s3 = Math.max(0, data.mealDem || 0);
-  const s4 = Math.max(0, data.mealTrial || 0);
-  const total = s1 + s2 + s3 + s4;
+  const details = data.mealDetails;
+  const dietTotals: MealBreakdown = {
+    regular: 0,
+    minced: 0,
+    semiLiquid: 0,
+    veg: 0,
+  };
 
-  lines.push(`🍱病房:${s1} 👵🏻社區:${s2} 🍙刷卡:${s3} 🌟試行:${s4}`);
-  lines.push(`✨總計:${total} 份`);
+  let grandTotal = 0;
+
+  for (const cat of MEAL_CATEGORIES) {
+    const b = details?.[cat.key];
+    const catCount = b ? sumBreakdown(b) : Math.max(0, data[cat.key] || 0);
+    grandTotal += catCount;
+
+    if (b) {
+      dietTotals.regular += Math.max(0, b.regular || 0);
+      dietTotals.minced += Math.max(0, b.minced || 0);
+      dietTotals.semiLiquid += Math.max(0, b.semiLiquid || 0);
+      dietTotals.veg += Math.max(0, b.veg || 0);
+
+      const subParts = MEAL_DIET_ITEMS.filter((item) => (b[item.key] || 0) > 0).map(
+        (item) => `${item.label}${b[item.key]}份`,
+      );
+      if (subParts.length > 0) {
+        lines.push(`${cat.emoji}${cat.label}: ${catCount} 份 (${subParts.join(' ')})`);
+      } else {
+        lines.push(`${cat.emoji}${cat.label}: 0 份`);
+      }
+    } else {
+      lines.push(`${cat.emoji}${cat.label}: ${catCount} 份`);
+    }
+  }
+
+  if (grandTotal > 0 && details) {
+    const dietSummary = MEAL_DIET_ITEMS.map(
+      (item) => `${item.label}${dietTotals[item.key]}份`,
+    ).join(' ');
+    lines.push(`🍽️細項合計: ${dietSummary}`);
+  }
+
+  lines.push(`✨總計: ${grandTotal} 份`);
 
   return lines.join('\n');
 }

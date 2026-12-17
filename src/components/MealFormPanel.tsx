@@ -1,34 +1,36 @@
 import React, {useRef} from 'react';
 import {Minus, Plus, RotateCcw, Save, FolderOpen, X, ImagePlus} from 'lucide-react';
-import type {MealFormData, ThemeConfig} from '../types/meal';
+import {
+  MEAL_CATEGORIES,
+  MEAL_DIET_ITEMS,
+  type MealCategoryKey,
+  type MealDietKey,
+  type MealFormData,
+  type ThemeConfig,
+} from '../types/meal';
 
 interface MealFormPanelProps {
   formData: MealFormData;
   theme: ThemeConfig;
   totalMeals: number;
   onUpdateField: <K extends keyof MealFormData>(key: K, value: MealFormData[K]) => void;
+  onUpdateMealDetail: (
+    category: MealCategoryKey,
+    diet: MealDietKey,
+    value: number,
+  ) => void;
   onImageUpload: (slot: 'img1' | 'img2', file: File | null) => void;
   onSaveDraft: () => void;
   onLoadDraft: () => void;
   onConfirmClear: () => void;
 }
 
-const MEAL_CATEGORIES: Array<{
-  key: 'mealStd' | 'meal116' | 'mealDem' | 'mealTrial';
-  label: string;
-  emoji: string;
-}> = [
-  {key: 'mealStd', label: '病房', emoji: '🍱'},
-  {key: 'meal116', label: '社區據點', emoji: '👵🏻'},
-  {key: 'mealDem', label: '刷卡', emoji: '🍙'},
-  {key: 'mealTrial', label: '試行', emoji: '🌟'},
-];
-
 export const MealFormPanel: React.FC<MealFormPanelProps> = ({
   formData,
   theme,
   totalMeals,
   onUpdateField,
+  onUpdateMealDetail,
   onImageUpload,
   onSaveDraft,
   onLoadDraft,
@@ -37,13 +39,25 @@ export const MealFormPanel: React.FC<MealFormPanelProps> = ({
   const fileInput1Ref = useRef<HTMLInputElement>(null);
   const fileInput2Ref = useRef<HTMLInputElement>(null);
 
-  const handleStep = (
-    key: 'mealStd' | 'meal116' | 'mealDem' | 'mealTrial',
+  const handleStepSubItem = (
+    category: MealCategoryKey,
+    diet: MealDietKey,
     delta: number,
   ) => {
-    const next = Math.max(0, (formData[key] || 0) + delta);
-    onUpdateField(key, next);
+    const current = formData.mealDetails[category]?.[diet] || 0;
+    onUpdateMealDetail(category, diet, Math.max(0, current + delta));
   };
+
+  const dietTotals = MEAL_DIET_ITEMS.reduce<Record<MealDietKey, number>>(
+    (acc, item) => {
+      acc[item.key] = MEAL_CATEGORIES.reduce(
+        (sum, cat) => sum + (formData.mealDetails[cat.key]?.[item.key] || 0),
+        0,
+      );
+      return acc;
+    },
+    {regular: 0, minced: 0, semiLiquid: 0, veg: 0},
+  );
 
   const handleClearImage = (slot: 'img1' | 'img2') => {
     onUpdateField(slot, null);
@@ -197,62 +211,92 @@ export const MealFormPanel: React.FC<MealFormPanelProps> = ({
           </div>
         </div>
 
-        {/* Meal Portion Counters with touch-friendly +/- steppers */}
+        {/* Meal Portion Counters with 4 Diet Sub-items (普伙, 細碎, 半流, 素食) */}
         <div>
           <span
             className="block text-sm font-black mb-2"
             style={{color: theme.labelColor}}
           >
-            🍱 餐點份數統計
+            🍱 餐點份數統計（普伙 / 細碎 / 半流 / 素食）
           </span>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {MEAL_CATEGORIES.map(({key, label, emoji}) => (
-              <div
-                key={key}
-                className="bg-[#fffcfd] p-2.5 rounded-2xl border-2 border-[#ebd5dc] text-center shadow-2xs flex flex-col justify-between"
-              >
-                <label
-                  htmlFor={`meal-${key}`}
-                  className="text-xs font-extrabold text-[#754856] block mb-1.5"
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {MEAL_CATEGORIES.map(({key, label, emoji}) => {
+              const catSubtotal = formData[key] || 0;
+              const breakdown = formData.mealDetails[key];
+              return (
+                <div
+                  key={key}
+                  className="bg-[#fffcfd] p-3 rounded-2xl border-2 border-[#ebd5dc] shadow-2xs flex flex-col gap-2.5"
                 >
-                  {emoji} {label}
-                </label>
-                <input
-                  id={`meal-${key}`}
-                  type="number"
-                  min={0}
-                  inputMode="numeric"
-                  value={formData[key] === 0 ? '' : formData[key]}
-                  placeholder="0"
-                  onChange={(e) => {
-                    const parsed = parseInt(e.target.value, 10);
-                    onUpdateField(
-                      key,
-                      Number.isNaN(parsed) ? 0 : Math.max(0, parsed),
-                    );
-                  }}
-                  className="w-full p-1.5 bg-[#fcf2f5] rounded-xl text-center font-black text-xl text-[#4d2c36] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#d46a84]"
-                />
-                <div className="grid grid-cols-2 gap-1.5 mt-2">
-                  <button
-                    type="button"
-                    aria-label={`減少 ${label} 份數`}
-                    onClick={() => handleStep(key, -1)}
-                    className="flex items-center justify-center min-h-[38px] rounded-xl bg-[#f5e7ec] hover:bg-[#ebd3dc] active:scale-95 text-[#6e3a49] font-black transition-all cursor-pointer"
-                  >
-                    <Minus className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`增加 ${label} 份數`}
-                    onClick={() => handleStep(key, 1)}
-                    className="flex items-center justify-center min-h-[38px] rounded-xl bg-[#e8f2eb] hover:bg-[#d5e8db] active:scale-95 text-[#2e523a] font-black transition-all cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center justify-between border-b border-[#f5e7ec] pb-2">
+                    <span className="text-sm font-black text-[#593541]">
+                      {emoji} {label}
+                    </span>
+                    <span className="text-xs font-extrabold text-[#b8627a] tabular-nums">
+                      小計 {catSubtotal} 份
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {MEAL_DIET_ITEMS.map((diet) => {
+                      const val = breakdown?.[diet.key] || 0;
+                      const inputId = `meal-${key}-${diet.key}`;
+                      return (
+                        <div
+                          key={diet.key}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <label
+                            htmlFor={inputId}
+                            className="text-xs sm:text-sm font-extrabold text-[#754856] whitespace-nowrap shrink-0"
+                          >
+                            {diet.label}
+                          </label>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label={`減少 ${label} ${diet.label} 份數`}
+                              onClick={() => handleStepSubItem(key, diet.key, -1)}
+                              className="flex items-center justify-center min-h-[36px] min-w-[36px] rounded-xl bg-[#f5e7ec] hover:bg-[#ebd3dc] active:scale-95 text-[#6e3a49] font-black transition-all cursor-pointer"
+                            >
+                              <Minus className="w-3.5 h-3.5" />
+                            </button>
+                            <input
+                              id={inputId}
+                              type="number"
+                              min={0}
+                              inputMode="numeric"
+                              value={val === 0 ? '' : val}
+                              placeholder="0"
+                              onChange={(e) => {
+                                const parsed = parseInt(e.target.value, 10);
+                                onUpdateMealDetail(
+                                  key,
+                                  diet.key,
+                                  Number.isNaN(parsed) ? 0 : Math.max(0, parsed),
+                                );
+                              }}
+                              className="w-12 sm:w-14 py-1 px-1 bg-[#fcf2f5] rounded-xl text-center font-black text-base text-[#4d2c36] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#d46a84]"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`增加 ${label} ${diet.label} 份數`}
+                              onClick={() => handleStepSubItem(key, diet.key, 1)}
+                              className="flex items-center justify-center min-h-[36px] min-w-[36px] rounded-xl bg-[#e8f2eb] hover:bg-[#d5e8db] active:scale-95 text-[#2e523a] font-black transition-all cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                            <span className="text-xs font-bold text-[#8a5c6b] shrink-0">
+                              份
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -265,11 +309,17 @@ export const MealFormPanel: React.FC<MealFormPanelProps> = ({
             color: theme.totalBoxText,
           }}
         >
-          <span>{theme.emoji} 便當總數：</span>
-          <span className="text-3xl sm:text-4xl mx-1.5 tabular-nums">
-            {totalMeals}
-          </span>
-          <span>份</span>
+          <div>
+            <span>{theme.emoji} 便當總數：</span>
+            <span className="text-3xl sm:text-4xl mx-1.5 tabular-nums">
+              {totalMeals}
+            </span>
+            <span>份</span>
+          </div>
+          <div className="mt-1.5 text-xs font-bold opacity-85 tabular-nums">
+            普伙 {dietTotals.regular} 份 · 細碎 {dietTotals.minced} 份 · 半流{' '}
+            {dietTotals.semiLiquid} 份 · 素食 {dietTotals.veg} 份
+          </div>
         </div>
 
         {/* Dual Image Upload */}
