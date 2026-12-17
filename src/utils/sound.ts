@@ -163,14 +163,12 @@ export function formatMealReportText(data: {
     }
   }
 
-  if (grandTotal > 0 && details) {
-    const dietSummary = MEAL_DIET_ITEMS.map(
-      (item) => `${item.label}${dietTotals[item.key]}份`,
-    ).join(' ');
-    lines.push(`🍽️細項合計: ${dietSummary}`);
-  }
+  const dietSummary = MEAL_DIET_ITEMS.map(
+    (item) => `${item.label} ${dietTotals[item.key]} 份`,
+  ).join(' · ');
 
-  lines.push(`✨總計: ${grandTotal} 份`);
+  lines.push(`🍱便當總數：${grandTotal} 份`);
+  lines.push(dietSummary);
 
   return lines.join('\n');
 }

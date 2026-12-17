@@ -316,7 +316,7 @@ export const MealFormPanel: React.FC<MealFormPanelProps> = ({
             </span>
             <span>份</span>
           </div>
-          <div className="mt-1.5 text-xs font-bold opacity-85 tabular-nums">
+          <div className="mt-2 text-xs sm:text-sm font-extrabold opacity-90 tabular-nums">
             普伙 {dietTotals.regular} 份 · 細碎 {dietTotals.minced} 份 · 半流{' '}
             {dietTotals.semiLiquid} 份 · 素食 {dietTotals.veg} 份
           </div>
