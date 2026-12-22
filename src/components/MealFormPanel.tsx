@@ -219,10 +219,13 @@ export const MealFormPanel: React.FC<MealFormPanelProps> = ({
           >
             🍱 餐點份數統計（普伙 / 細碎 / 半流 / 素食）
           </span>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {MEAL_CATEGORIES.map(({key, label, emoji}) => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+            {MEAL_CATEGORIES.map(({key, label, emoji, dietKeys}) => {
               const catSubtotal = formData[key] || 0;
               const breakdown = formData.mealDetails[key];
+              const visibleDietItems = MEAL_DIET_ITEMS.filter((diet) =>
+                dietKeys.includes(diet.key),
+              );
               return (
                 <div
                   key={key}
@@ -238,7 +241,7 @@ export const MealFormPanel: React.FC<MealFormPanelProps> = ({
                   </div>
 
                   <div className="space-y-2">
-                    {MEAL_DIET_ITEMS.map((diet) => {
+                    {visibleDietItems.map((diet) => {
                       const val = breakdown?.[diet.key] || 0;
                       const inputId = `meal-${key}-${diet.key}`;
                       return (

@@ -81,18 +81,27 @@ export function normalizeMealDetails(
       ? (rawDetails as Record<string, unknown>)
       : null;
 
-  for (const {key} of MEAL_CATEGORIES) {
+  for (const cat of MEAL_CATEGORIES) {
+    const {key, dietKeys} = cat;
     const entry =
       obj && obj[key] && typeof obj[key] === 'object'
         ? (obj[key] as Record<string, unknown>)
         : null;
     if (entry) {
-      result[key] = {
+      const normalized = {
         regular: Math.max(0, Number(entry.regular) || 0),
         minced: Math.max(0, Number(entry.minced) || 0),
         semiLiquid: Math.max(0, Number(entry.semiLiquid) || 0),
         veg: Math.max(0, Number(entry.veg) || 0),
       };
+      // Fold disallowed diet counts into regular so older drafts never lose total portions
+      for (const dietKey of ['minced', 'semiLiquid', 'veg'] as const) {
+        if (!dietKeys.includes(dietKey) && normalized[dietKey] > 0) {
+          normalized.regular += normalized[dietKey];
+          normalized[dietKey] = 0;
+        }
+      }
+      result[key] = normalized;
     } else if (legacyTotals && legacyTotals[key]) {
       result[key] = createEmptyBreakdown(Number(legacyTotals[key]) || 0);
     }
@@ -141,18 +150,22 @@ export function formatMealReportText(data: {
 
   for (const cat of MEAL_CATEGORIES) {
     const b = details?.[cat.key];
-    const catCount = b ? sumBreakdown(b) : Math.max(0, data[cat.key] || 0);
+    const allowedItems = MEAL_DIET_ITEMS.filter((item) =>
+      cat.dietKeys.includes(item.key),
+    );
+    const catCount = b
+      ? allowedItems.reduce((sum, item) => sum + Math.max(0, b[item.key] || 0), 0)
+      : Math.max(0, data[cat.key] || 0);
     grandTotal += catCount;
 
     if (b) {
-      dietTotals.regular += Math.max(0, b.regular || 0);
-      dietTotals.minced += Math.max(0, b.minced || 0);
-      dietTotals.semiLiquid += Math.max(0, b.semiLiquid || 0);
-      dietTotals.veg += Math.max(0, b.veg || 0);
+      for (const item of allowedItems) {
+        dietTotals[item.key] += Math.max(0, b[item.key] || 0);
+      }
 
-      const subParts = MEAL_DIET_ITEMS.filter((item) => (b[item.key] || 0) > 0).map(
-        (item) => `${item.label}${b[item.key]}份`,
-      );
+      const subParts = allowedItems
+        .filter((item) => (b[item.key] || 0) > 0)
+        .map((item) => `${item.label}${b[item.key]}份`);
       if (subParts.length > 0) {
         lines.push(`${cat.emoji}${cat.label}: ${catCount} 份 (${subParts.join(' ')})`);
       } else {

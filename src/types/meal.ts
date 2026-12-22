@@ -24,11 +24,36 @@ export const MEAL_CATEGORIES: Array<{
   label: string;
   shortLabel: string;
   emoji: string;
+  dietKeys: MealDietKey[];
 }> = [
-  {key: 'mealStd', label: '病房', shortLabel: '病房', emoji: '🍱'},
-  {key: 'meal116', label: '社區據點', shortLabel: '社區', emoji: '👵🏻'},
-  {key: 'mealDem', label: '刷卡', shortLabel: '刷卡', emoji: '🍙'},
-  {key: 'mealTrial', label: '試行', shortLabel: '試行', emoji: '🌟'},
+  {
+    key: 'mealStd',
+    label: '病房',
+    shortLabel: '病房',
+    emoji: '🍱',
+    dietKeys: ['regular', 'minced', 'semiLiquid', 'veg'],
+  },
+  {
+    key: 'meal116',
+    label: '社區據點',
+    shortLabel: '社區',
+    emoji: '👵🏻',
+    dietKeys: ['regular'],
+  },
+  {
+    key: 'mealDem',
+    label: '刷卡',
+    shortLabel: '刷卡',
+    emoji: '🍙',
+    dietKeys: ['regular', 'minced', 'semiLiquid', 'veg'],
+  },
+  {
+    key: 'mealTrial',
+    label: '試行',
+    shortLabel: '試行',
+    emoji: '🌟',
+    dietKeys: ['regular'],
+  },
 ];
 
 export interface MealFormData {
