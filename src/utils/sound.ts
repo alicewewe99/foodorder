@@ -109,6 +109,13 @@ export function normalizeMealDetails(
   return result;
 }
 
+function formatNumberedList(raw: string): string[] {
+  return raw
+    .split(/[\r\n、,，；;]+/)
+    .map((item) => item.trim().replace(/^\d+[.、．)\]]\s*/, '').trim())
+    .filter(Boolean);
+}
+
 export function formatMealReportText(data: {
   date: string;
   listName: string;
@@ -133,8 +140,25 @@ export function formatMealReportText(data: {
     }
   }
   if (data.listName.trim()) lines.push(`📋據點名單: ${data.listName.trim()}`);
-  if (data.restList.trim()) lines.push(`💤請假: ${data.restList.trim()}`);
-  if (data.halfList.trim()) lines.push(`☀️半天: ${data.halfList.trim()}`);
+
+  const restItems = formatNumberedList(data.restList);
+  if (restItems.length > 0) {
+    lines.push('💤請假:');
+    restItems.forEach((item, idx) => {
+      lines.push(`${idx + 1}. ${item}`);
+    });
+    lines.push('');
+  }
+
+  const halfItems = formatNumberedList(data.halfList);
+  if (halfItems.length > 0) {
+    lines.push('☀️半天:');
+    halfItems.forEach((item, idx) => {
+      lines.push(`${idx + 1}. ${item}`);
+    });
+    lines.push('');
+  }
+
   if (data.vegList.trim()) lines.push(`🥗吃素: ${data.vegList.trim()}`);
   if (data.remarks.trim()) lines.push(`📝備註: ${data.remarks.trim()}`);
 

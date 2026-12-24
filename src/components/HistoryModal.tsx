@@ -82,7 +82,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                       <span className="text-[#b8627a]">共 {total} 份</span>
                     </div>
                     <div className="text-xs font-bold text-[#754856] mt-1 truncate tabular-nums">
-                      病房:{rec.data.mealStd} / 社區:{rec.data.meal116} / 刷卡:
+                      病房:{rec.data.mealStd} / 失智據點:{rec.data.meal116} / 老日刷卡名單:
                       {rec.data.mealDem} / 試行:{rec.data.mealTrial}
                     </div>
                     {dietSummary && (
