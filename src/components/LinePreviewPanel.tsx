@@ -134,43 +134,43 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
     lineStyle === 'mario'
       ? '🍄'
       : lineStyle === 'candy'
-        ? '🍭'
+        ? '🏮'
         : theme.natureLineAvatar;
   const senderAvatar =
     lineStyle === 'mario'
       ? '🦖'
       : lineStyle === 'candy'
-        ? '🧁'
+        ? '🐊'
         : theme.natureSenderAvatar;
   const senderName =
     lineStyle === 'mario'
       ? '叢林瑪利歐與耀西冒險隊'
       : lineStyle === 'candy'
-        ? '甜蜜糖果屋點心精靈'
+        ? '鱷魚與黑熊賀歲小隊'
         : theme.natureSenderName;
   const senderBadge =
     lineStyle === 'mario'
       ? '⭐'
       : lineStyle === 'candy'
-        ? '🍬'
+        ? '🐻🧧'
         : theme.natureSenderBadge;
   const roomTitle =
     lineStyle === 'mario'
       ? '🍄 叢林瑪利歐王國餐點回報群'
       : lineStyle === 'candy'
-        ? '🍬 夢幻糖果屋餐點幸福群組'
+        ? '🧧 鱷魚黑熊中國新年餐點報喜群'
         : theme.natureRoomTitle;
   const subStatus =
     lineStyle === 'mario'
       ? '● 冒險金幣與無敵星充能中'
       : lineStyle === 'candy'
-        ? '● 草莓馬卡龍與棉花糖派送中'
+        ? '● 吉祥如意、賀歲便當派送中'
         : '● 自然水彩手札離線執行中';
   const badgeText =
     lineStyle === 'mario'
       ? '⭐ 冒險 LINE'
       : lineStyle === 'candy'
-        ? '🍰 糖果 LINE'
+        ? '🏮 新年 LINE'
         : 'LINE 聊天室';
 
   const containerStyleClass =
@@ -199,7 +199,7 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
 
     let bgForCapture = theme.natureLineBg;
     if (lineStyle === 'mario') bgForCapture = '#3b8d40';
-    else if (lineStyle === 'candy') bgForCapture = '#f9a8d4';
+    else if (lineStyle === 'candy') bgForCapture = '#b91c1c';
 
     try {
       const {replaceUnsupportedColors} = createCssColorSanitizer();
@@ -344,13 +344,13 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
             role="tab"
             aria-selected={lineStyle === 'candy'}
             onClick={() => onChangeLineStyle('candy')}
-            className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer min-h-[42px] whitespace-nowrap ${
+            className={`py-2 px-1.5 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer min-h-[42px] whitespace-nowrap truncate ${
               lineStyle === 'candy'
-                ? 'bg-gradient-to-r from-[#ec4899] to-[#a855f7] text-white shadow-xs'
+                ? 'bg-gradient-to-r from-[#b91c1c] to-[#d97706] text-[#fef3c7] shadow-xs'
                 : 'text-[#6e4552] hover:bg-white/70'
             }`}
           >
-            🍬 糖果屋風格
+            🧧 鱷魚黑熊新年
           </button>
         </div>
 
@@ -377,7 +377,7 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
                       lineStyle === 'mario'
                         ? '#fde047'
                         : lineStyle === 'candy'
-                          ? '#fce7f3'
+                          ? '#fde68a'
                           : '#f8c6d4',
                     fontWeight: lineStyle === 'nature' ? 400 : 700,
                   }}
@@ -408,7 +408,7 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
                   lineStyle === 'mario'
                     ? '#fef08a'
                     : lineStyle === 'candy'
-                      ? '#fff0f6'
+                      ? '#fef3c7'
                       : '#fff7f9',
                 borderWidth: '2px',
                 borderStyle: 'solid',
@@ -416,7 +416,7 @@ export const LinePreviewPanel: React.FC<LinePreviewPanelProps> = ({
                   lineStyle === 'mario'
                     ? '#dc2626'
                     : lineStyle === 'candy'
-                      ? '#f472b6'
+                      ? '#b91c1c'
                       : '#ebc3ce',
               }}
             >
