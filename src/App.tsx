@@ -424,12 +424,12 @@ export default function App() {
           <div className="flex items-center gap-2.5 min-w-0">
             <img
               src="/pwa-192x192.png"
-              alt="鱷魚餐點份數系統圖示"
+              alt="每日便當統計圖示"
               className="w-8 h-8 rounded-lg shrink-0 bg-[#fbf8f0] object-cover border border-white/30"
               referrerPolicy="no-referrer"
             />
             <span className="text-sm sm:text-base font-extrabold tracking-wide truncate">
-              糖果屋瑪利歐餐點份數系統
+              每日便當統計
             </span>
           </div>
 
@@ -472,7 +472,7 @@ export default function App() {
             <div className="hidden sm:flex items-center justify-center w-16 h-16 rounded-2xl bg-[#fbf8f0] border-2 border-[#d494a4]/60 shadow-xs shrink-0 overflow-hidden botanical-sway">
               <img
                 src="/pwa-192x192.png"
-                alt="經典鋼筆淡彩鱷魚便當插畫"
+                alt="每日便當統計動物便當插畫"
                 className="w-full h-full object-cover"
                 referrerPolicy="no-referrer"
               />

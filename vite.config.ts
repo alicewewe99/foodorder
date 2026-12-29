@@ -20,8 +20,8 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: '糖果屋瑪利歐餐點份數系統',
-          short_name: '餐點份數系統',
+          name: '每日便當統計',
+          short_name: '每日便當統計',
           description: '自然水彩觀察風格餐點份數管理與 LINE 報告生成 PWA，支援離線使用、手札草稿與截圖匯出。',
           theme_color: '#c0788b',
           background_color: '#fdf8f9',
@@ -51,6 +51,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: ['assets/aistudio/**'],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
